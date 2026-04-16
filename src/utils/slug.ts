@@ -1,4 +1,7 @@
 import { execSync } from 'child_process';
+import { filterValidModels } from './modelValidation.js';
+
+const DEFAULT_SLUG_MODELS = ['google/gemini-2.5-flash', 'x-ai/grok-4-fast:free', 'openai/gpt-4o-mini'];
 
 export const callClaudeCode = async (prompt: string): Promise<string | null> => {
   try {
@@ -18,15 +21,15 @@ export const callClaudeCode = async (prompt: string): Promise<string | null> => 
   }
 };
 
-export const generateSlug = async (prompt: string): Promise<string> => {
+export const generateSlug = async (prompt: string, models?: string[]): Promise<string> => {
   if (!prompt) return `dmux-${Date.now()}`;
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (apiKey) {
     // Try multiple models with fallback
-    const models = ['google/gemini-2.5-flash', 'x-ai/grok-4-fast:free', 'openai/gpt-4o-mini'];
+    const resolvedModels = models ? filterValidModels(models, DEFAULT_SLUG_MODELS) : DEFAULT_SLUG_MODELS;
 
-    for (const model of models) {
+    for (const model of resolvedModels) {
       try {
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',

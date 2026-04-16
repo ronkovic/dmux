@@ -180,7 +180,7 @@ export async function createPane(
   // Generate slug (filesystem-safe directory name) and branch name (may include prefix).
   const generatedSlug = existingWorktree
     ? existingWorktree.slug
-    : (slugBase || await generateSlug(prompt));
+    : (slugBase || await generateSlug(prompt, settings.slugModels));
   const slug = existingWorktree
     ? existingWorktree.slug
     : appendSlugSuffix(generatedSlug, slugSuffix);

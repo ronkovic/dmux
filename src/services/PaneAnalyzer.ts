@@ -68,13 +68,11 @@ export function normalizePaneContentForAnalysis(
   return trimSurroundingEmptyLines(trimmedLines.slice(-maxLines)).join('\n');
 }
 
+const DEFAULT_STATUS_MODELS = ['google/gemini-2.5-flash', 'x-ai/grok-4-fast:free', 'openai/gpt-4o-mini'];
+
 export class PaneAnalyzer {
   private apiKey: string;
-  private modelStack: string[] = [
-    'google/gemini-2.5-flash',
-    'x-ai/grok-4-fast:free',
-    'openai/gpt-4o-mini'
-  ];
+  private modelStack: string[];
 
   // Content-hash based cache to avoid repeated API calls for identical content
   private cache = new Map<string, CacheEntry>();
@@ -84,8 +82,9 @@ export class PaneAnalyzer {
   // Request deduplication - prevent multiple concurrent requests for same pane
   private pendingRequests = new Map<string, Promise<PaneAnalysis>>();
 
-  constructor() {
+  constructor(models?: string[]) {
     this.apiKey = process.env.OPENROUTER_API_KEY || '';
+    this.modelStack = models && models.length > 0 ? models : DEFAULT_STATUS_MODELS;
   }
 
   /**

@@ -106,6 +106,9 @@ export default function MergePane({ pane, onComplete, onCancel, mainBranch }: Me
         return `chore: merge ${pane.slug} into ${mainBranch}`;
       }
 
+      const commitModel = new SettingsManager(pane.worktreePath || process.cwd()).getSettings().commitModel
+        ?? 'openai/gpt-4o-mini';
+
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -113,7 +116,7 @@ export default function MergePane({ pane, onComplete, onCancel, mainBranch }: Me
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'openai/gpt-4o-mini',
+          model: commitModel,
           messages: [{
             role: 'user',
             content: `Generate a concise, semantic commit message for these changes. Follow conventional commits format (feat:, fix:, chore:, etc). Be specific about what changed:\n\n${diff.output.substring(0, 4000)}`

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { homedir } from 'os';
 import type { DmuxSettings, SettingsScope, SettingDefinition } from '../types.js';
+import { validateModelName, filterValidModels } from './modelValidation.js';
 import {
   DEFAULT_MIN_PANE_WIDTH,
   DEFAULT_MAX_PANE_WIDTH,
@@ -60,8 +61,20 @@ function cloneSettingsArrays(settings: DmuxSettings): DmuxSettings {
     cloned.enabledNotificationSounds = [...cloned.enabledNotificationSounds];
   }
 
+  if (Array.isArray(cloned.slugModels)) {
+    cloned.slugModels = [...cloned.slugModels];
+  }
+
+  if (Array.isArray(cloned.statusModels)) {
+    cloned.statusModels = [...cloned.statusModels];
+  }
+
   return cloned;
 }
+
+export const DEFAULT_SLUG_MODELS = ['google/gemini-2.5-flash', 'x-ai/grok-4-fast:free', 'openai/gpt-4o-mini'];
+export const DEFAULT_COMMIT_MODEL = 'openai/gpt-4o-mini';
+export const DEFAULT_STATUS_MODELS = ['google/gemini-2.5-flash', 'x-ai/grok-4-fast:free', 'openai/gpt-4o-mini'];
 
 const DEFAULT_SETTINGS: DmuxSettings = {
   // Most permissive defaults for new dmux setups.
@@ -72,6 +85,9 @@ const DEFAULT_SETTINGS: DmuxSettings = {
   enabledAgents: getDefaultEnabledAgents(),
   enabledNotificationSounds: getDefaultNotificationSoundSelection(),
   showFooterTips: true,
+  slugModels: DEFAULT_SLUG_MODELS,
+  commitModel: DEFAULT_COMMIT_MODEL,
+  statusModels: DEFAULT_STATUS_MODELS,
 };
 
 const AGENT_OPTIONS = getAgentDefinitions().map((agent) => ({
@@ -175,6 +191,24 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     label: 'Manage Hooks',
     description: 'View and edit dmux lifecycle hooks',
     type: 'action' as any,
+  },
+  {
+    key: 'slugModels',
+    label: 'Slug Models',
+    description: 'Comma-separated OpenRouter model fallback chain for branch name generation (e.g. google/gemini-2.5-flash,openai/gpt-4o-mini)',
+    type: 'text',
+  },
+  {
+    key: 'commitModel',
+    label: 'Commit Model',
+    description: 'OpenRouter model for commit message generation (e.g. openai/gpt-4o-mini)',
+    type: 'text',
+  },
+  {
+    key: 'statusModels',
+    label: 'Status Models',
+    description: 'Comma-separated OpenRouter model fallback chain for pane status detection (e.g. google/gemini-2.5-flash,openai/gpt-4o-mini)',
+    type: 'text',
   },
 ];
 
@@ -332,6 +366,37 @@ export class SettingsManager {
       throw new Error(
         `Invalid maxPaneWidth: expected an integer between ${MIN_MAX_PANE_WIDTH} and ${MAX_MAX_PANE_WIDTH}`
       );
+    }
+    if (key === 'slugModels' || key === 'statusModels') {
+      const defaults = key === 'slugModels' ? DEFAULT_SLUG_MODELS : DEFAULT_STATUS_MODELS;
+      // Accept either a string (comma-separated from text input) or an array
+      const raw = typeof value === 'string'
+        ? value.split(',').map((s) => s.trim()).filter(Boolean)
+        : (Array.isArray(value) ? value : []);
+      const filtered = filterValidModels(raw, defaults);
+      if (scope === 'global') {
+        (this.globalSettings as any)[key] = filtered;
+        this.saveGlobalSettings();
+      } else {
+        (this.projectSettings as any)[key] = filtered;
+        this.saveProjectSettings();
+      }
+      return;
+    }
+    if (key === 'commitModel') {
+      const model = typeof value === 'string' ? value.trim() : '';
+      if (model && !validateModelName(model)) {
+        process.stderr.write(`dmux: invalid commitModel "${model}" — must be provider/model-name (e.g. openai/gpt-4o-mini)\n`);
+        return;
+      }
+      if (scope === 'global') {
+        this.globalSettings.commitModel = model || undefined;
+        this.saveGlobalSettings();
+      } else {
+        this.projectSettings.commitModel = model || undefined;
+        this.saveProjectSettings();
+      }
+      return;
     }
 
     // Pane width settings are always stored globally, regardless of requested scope.

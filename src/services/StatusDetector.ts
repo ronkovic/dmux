@@ -8,6 +8,7 @@ import type { OutboundMessage } from '../workers/WorkerMessages.js';
 import { StateManager } from '../shared/StateManager.js';
 import { LogService } from './LogService.js';
 import { getPaneDisplayName } from '../utils/paneTitle.js';
+import { SettingsManager } from '../utils/settingsManager.js';
 
 export interface StatusUpdateEvent {
   paneId: string;
@@ -53,7 +54,8 @@ export class StatusDetector extends EventEmitter {
     super();
     this.messageBus = new WorkerMessageBus();
     this.workerManager = new PaneWorkerManager(this.messageBus);
-    this.paneAnalyzer = new PaneAnalyzer();
+    const statusModels = new SettingsManager(process.cwd()).getSettings().statusModels;
+    this.paneAnalyzer = new PaneAnalyzer(statusModels);
 
     this.setupMessageHandlers();
   }

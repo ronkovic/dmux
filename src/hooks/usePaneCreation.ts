@@ -5,6 +5,7 @@ import { createPane } from '../utils/paneCreation.js';
 import { LogService } from '../services/LogService.js';
 import { getAgentSlugSuffix, type AgentName } from '../utils/agentLaunch.js';
 import { generateSlug } from '../utils/slug.js';
+import { SettingsManager } from '../utils/settingsManager.js';
 
 interface Params {
   panes: DmuxPane[];
@@ -167,7 +168,10 @@ export default function usePaneCreation({
     }
 
     const isMultiLaunch = dedupedAgents.length > 1;
-    const slugBase = isMultiLaunch ? await generateSlug(prompt) : undefined;
+    const slugModels = isMultiLaunch
+      ? new SettingsManager(sessionProjectRoot).getSettings().slugModels
+      : undefined;
+    const slugBase = isMultiLaunch ? await generateSlug(prompt, slugModels) : undefined;
     const parallelLimit = getParallelPaneCreationLimit(dedupedAgents.length);
 
     try {

@@ -117,6 +117,12 @@ export interface DmuxSettings {
   minPaneWidth?: number;
   // Preferred maximum content pane width in characters
   maxPaneWidth?: number;
+  // OpenRouter model fallback chain for branch name slug generation
+  slugModels?: string[];
+  // OpenRouter model for commit message generation
+  commitModel?: string;
+  // OpenRouter model fallback chain for pane status detection (parallel racing)
+  statusModels?: string[];
 }
 
 export type SettingsScope = 'global' | 'project';
